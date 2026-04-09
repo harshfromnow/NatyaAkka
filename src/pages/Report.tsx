@@ -16,7 +16,7 @@ import {
   type Landmark,
 } from "../utils/biomechanics";
 
-interface SessionReport {
+export interface SessionReport {
   totalFrames: number;
   averageAramandi: number | null;
   avgLeftElbow: number | null;
@@ -35,7 +35,7 @@ interface SessionReport {
   fileName: string;
 }
 
-interface MetricsSnapshot {
+export interface MetricsSnapshot {
   frame: number;
   aramandi: number | null;
   leftElbow: number | null;
@@ -43,12 +43,16 @@ interface MetricsSnapshot {
   leftAnkleY: number | null;
 }
 
+import { useVideos } from "../context/VideoContext";
+
 export default function Report() {
-  const [file, setFile] = useState<File | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [processing, setProcessing] = useState(false);
-  const [report, setReport] = useState<SessionReport | null>(null);
-  const [progress, setProgress] = useState(0);
+  const {
+    reportFile: file, setReportFile: setFile, reportUrl: videoUrl, setReportUrl: setVideoUrl,
+    reportData: report, setReportData: setReport,
+    reportProcessing: processing, setReportProcessing: setProcessing,
+    reportProgress: progress, setReportProgress: setProgress
+  } = useVideos();
+
   const [drag, setDrag] = useState(false);
 
   const videoRef   = useRef<HTMLVideoElement>(null);

@@ -13,8 +13,10 @@ import {
   type Landmark,
 } from "../utils/biomechanics";
 import { drawGeometricSkeleton, drawHandJoints, drawAngleAnnotation } from "../utils/skeletonDraw";
+import { useVideos } from "../context/VideoContext";
 
-interface ChartPoint {
+
+export interface ChartPoint {
   frame: number;
   leftElbow: number;
   rightElbow: number;
@@ -26,28 +28,24 @@ declare global {
   }
 }
 
-type ProcessingState = "idle" | "loading" | "processing" | "done" | "error";
+export type ProcessingState = "idle" | "loading" | "processing" | "done" | "error";
 
 export default function LiveAnalysis() {
-  const [file, setFile] = useState<File | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [metrics, setMetrics] = useState<BiomechanicsMetrics>({
-    aramandi: null, leftElbow: null, rightElbow: null,
-    leftShoulder: null, rightShoulder: null,
-    leftWristAngle: null, rightWristAngle: null,
-    leftElbowY: null, rightElbowY: null,
-  });
-  const [chartData, setChartData] = useState<ChartPoint[]>([]);
-  const [processingState, setProcessingState] = useState<ProcessingState>("idle");
+  const {
+    liveFile: file, setLiveFile: setFile, liveUrl: videoUrl, setLiveUrl: setVideoUrl,
+    liveMetrics: metrics, setLiveMetrics: setMetrics,
+    liveChartData: chartData, setLiveChartData: setChartData,
+    liveProcessingState: processingState, setLiveProcessingState: setProcessingState,
+    liveFrameCount: frameCount, setLiveFrameCount: setFrameCount,
+  } = useVideos();
   const [drag, setDrag] = useState(false);
-  const [frameCount, setFrameCount] = useState(0);
   const [holistic, setHolistic] = useState<any>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const frameRef = useRef(0);
+  const frameRef = useRef(frameCount);
   const animRef = useRef<number | null>(null);
-  const chartRef = useRef<ChartPoint[]>([]);
+  const chartRef = useRef<ChartPoint[]>(chartData);
 
   const score = computeOverallScore(metrics);
 
@@ -173,28 +171,33 @@ export default function LiveAnalysis() {
     video.onerror = () => setProcessingState("error");
   }, []);
 
-  const handleFileSelect = async (selectedFile: File) => {
+  const handleFileSelect = (selectedFile: File) => {
     if (animRef.current) cancelAnimationFrame(animRef.current);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
     setFile(selectedFile);
     const url = URL.createObjectURL(selectedFile);
     setVideoUrl(url);
     setChartData([]);
     setFrameCount(0);
+    setProcessingState("idle");
     setMetrics({
       aramandi: null, leftElbow: null, rightElbow: null,
       leftShoulder: null, rightShoulder: null,
       leftWristAngle: null, rightWristAngle: null,
       leftElbowY: null, rightElbowY: null,
     });
-
-    try {
-      const h = await loadHolistic();
-      await processVideo(h);
-    } catch (e) {
-      console.error("Failed to load MediaPipe:", e);
-      setProcessingState("error");
-    }
   };
+
+  useEffect(() => {
+    if (videoUrl && processingState === "idle") {
+      loadHolistic()
+        .then((h) => processVideo(h))
+        .catch((e) => {
+          console.error("Failed to load MediaPipe:", e);
+          setProcessingState("error");
+        });
+    }
+  }, [videoUrl, processingState, loadHolistic, processVideo]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();

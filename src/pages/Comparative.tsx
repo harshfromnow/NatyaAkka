@@ -5,16 +5,16 @@ import {
   type Landmark,
 } from "../utils/biomechanics";
 import { drawGeometricSkeleton, drawHandJoints } from "../utils/skeletonDraw";
+import { useVideos } from "../context/VideoContext";
 
 type Side = "practice" | "benchmark";
 
-interface VideoState {
-  file: File | null;
-  url: string | null;
+interface LocalVideoState {
   metrics: BiomechanicsMetrics;
   frameCount: number;
   processing: boolean;
 }
+
 
 const emptyMetrics: BiomechanicsMetrics = {
   aramandi: null, leftElbow: null, rightElbow: null,
@@ -55,11 +55,16 @@ function statusLabel(a: number | null, b: number | null): string {
 }
 
 export default function Comparative() {
-  const [practiceState, setPracticeState] = useState<VideoState>({
-    file: null, url: null, metrics: emptyMetrics, frameCount: 0, processing: false,
+  const {
+    practiceFile, setPracticeFile, practiceUrl, setPracticeUrl,
+    benchmarkFile, setBenchmarkFile, benchmarkUrl, setBenchmarkUrl
+  } = useVideos();
+
+  const [practiceState, setPracticeState] = useState<LocalVideoState>({
+    metrics: emptyMetrics, frameCount: 0, processing: false,
   });
-  const [benchmarkState, setBenchmarkState] = useState<VideoState>({
-    file: null, url: null, metrics: emptyMetrics, frameCount: 0, processing: false,
+  const [benchmarkState, setBenchmarkState] = useState<LocalVideoState>({
+    metrics: emptyMetrics, frameCount: 0, processing: false,
   });
   const [holisticLoaded, setHolisticLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -109,6 +114,13 @@ export default function Comparative() {
       if (animRef.current.benchmark) cancelAnimationFrame(animRef.current.benchmark);
     };
   }, [loadMediaPipe]);
+
+  useEffect(() => {
+    if (holisticLoaded) {
+      if (practiceUrl) setTimeout(() => setupHolistic("practice"), 300);
+      if (benchmarkUrl) setTimeout(() => setupHolistic("benchmark"), 300);
+    }
+  }, [holisticLoaded]);
 
   const setupHolistic = (side: Side) => {
     const h         = holisticRef.current[side];
@@ -161,8 +173,19 @@ export default function Comparative() {
   const handleFileSelect = (side: Side, f: File) => {
     if (animRef.current[side]) cancelAnimationFrame(animRef.current[side]!);
     const url = URL.createObjectURL(f);
-    const setState = side === "practice" ? setPracticeState : setBenchmarkState;
-    setState({ file: f, url, metrics: emptyMetrics, frameCount: 0, processing: true });
+    
+    if (side === "practice") {
+      if (practiceUrl) URL.revokeObjectURL(practiceUrl);
+      setPracticeFile(f);
+      setPracticeUrl(url);
+      setPracticeState({ metrics: emptyMetrics, frameCount: 0, processing: false });
+    } else {
+      if (benchmarkUrl) URL.revokeObjectURL(benchmarkUrl);
+      setBenchmarkFile(f);
+      setBenchmarkUrl(url);
+      setBenchmarkState({ metrics: emptyMetrics, frameCount: 0, processing: false });
+    }
+    
     if (holisticLoaded) setTimeout(() => setupHolistic(side), 300);
   };
 
@@ -206,6 +229,7 @@ export default function Comparative() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {(["practice", "benchmark"] as Side[]).map((side) => {
           const state     = side === "practice" ? practiceState : benchmarkState;
+          const url       = side === "practice" ? practiceUrl : benchmarkUrl;
           const videoRef  = side === "practice" ? practiceVideoRef  : benchmarkVideoRef;
           const canvasRef = side === "practice" ? practiceCanvasRef : benchmarkCanvasRef;
           const label     = side === "practice" ? "Practice" : "Benchmark";
@@ -226,7 +250,7 @@ export default function Comparative() {
                 )}
               </div>
 
-              {!state.url ? (
+              {!url ? (
                 <div
                   className="upload-zone h-48 sm:h-56 flex flex-col items-center justify-center gap-2 cursor-pointer"
                   onClick={() => document.getElementById(`input-${side}`)?.click()}
@@ -248,7 +272,8 @@ export default function Comparative() {
                 <div className="video-container" style={{ minHeight: 200 }}>
                   <video
                     ref={videoRef}
-                    src={state.url}
+                    src={url}
+
                     controls
                     className="w-full block rounded-xl"
                     crossOrigin="anonymous"
