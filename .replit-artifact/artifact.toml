@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "NatyaAkka – Bharatanatyam Analysis"
+version = "1.0.0"
+id = "artifacts/natyaakka"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24410
+
+[services.development]
+run = "pnpm --filter @workspace/natyaakka run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/natyaakka", "run", "build" ]
+publicDir = "artifacts/natyaakka/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24410"
+BASE_PATH = "/"
